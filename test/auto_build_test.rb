@@ -212,6 +212,35 @@ class AutoBuildTest < Minitest::Test
     end
   end
 
+  def test_skips_build_while_the_dev_server_runs
+    with_root do
+      built = false
+      @config.stub(:dev_server_running?, true) do
+        stub_build(-> { built = true }) do
+          status, = RailsVite::AutoBuild.new(@app, @config).call({})
+          assert_equal 200, status
+        end
+      end
+
+      refute built
+    end
+  end
+
+  def test_builds_once_the_dev_server_stops
+    with_root do
+      built = false
+      stub_build(-> { built = true }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        @config.stub(:dev_server_running?, true) { middleware.call({}) }
+        refute built
+
+        @config.stub(:dev_server_running?, false) { middleware.call({}) }
+      end
+
+      assert built
+    end
+  end
+
   def test_waits_for_a_build_in_another_process_and_skips_when_it_left_the_build_fresh
     FileUtils.touch(File.join(@source_dir, "app.js"), mtime: Time.now - 10)
     lock_path = File.join(@dir, "tmp", "rails-vite-build-#{@config.build_dir}.lock")

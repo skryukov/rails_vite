@@ -6,7 +6,7 @@ module RailsVite
 
     initializer "rails_vite.auto_build", after: :load_config_initializers do |app|
       vite_config = RailsVite.config
-      if RailsVite::AutoBuild.enabled?(vite_config)
+      if vite_config.auto_build?
         app.middleware.use RailsVite::AutoBuild, vite_config
       end
     end
