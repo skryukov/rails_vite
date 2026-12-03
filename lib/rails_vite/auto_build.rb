@@ -109,9 +109,12 @@ module RailsVite
         latest = mtime if mtime > latest
       end
 
+      @source_missing_at = nil
       latest
     rescue Errno::ENOENT
-      Time.now # source dir missing — trigger build to surface the error
+      # Source dir missing: trigger a build to surface the error. Keep the time
+      # of the first check, so a failed build is not retried on every request.
+      @source_missing_at ||= Time.now
     end
 
     def auto_build_path_matches

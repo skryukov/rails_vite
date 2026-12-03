@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+## Unreleased
+
+### Fixed
+
+- A failed auto build no longer runs again on every request when the source directory is missing. Before the first build there is no build metadata, so auto build looks for sources in `app/javascript`, which an app with sources elsewhere does not have. The build now fails once, and later requests raise `RailsVite::BuildError` without building until `rake vite:build` writes a fresh manifest or the app restarts ([@nerlichman])
+
 ## rails_vite@0.4.0 / rails-vite-plugin@0.4.0 - 2026-11-12
 
 ### Added
@@ -139,6 +145,7 @@ and this project adheres to [Semantic Versioning].
 - Initial release ([@skryukov])
 
 [@skryukov]: https://github.com/skryukov
+[@nerlichman]: https://github.com/nerlichman
 [@brodienguyen]: https://github.com/brodienguyen
 [@olivier-thatch]: https://github.com/olivier-thatch
 [@beauraF]: https://github.com/beauraF

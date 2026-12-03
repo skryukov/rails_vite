@@ -135,6 +135,29 @@ class AutoBuildTest < Minitest::Test
     end
   end
 
+  def test_builds_when_the_source_dir_disappears_again
+    FileUtils.rm_rf(@source_dir)
+
+    with_root do
+      builds = 0
+      stub_build(-> {
+        builds += 1
+        write_manifest(mtime: @base_time + 10)
+      }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        Time.stub(:now, @base_time) { middleware.call({}) }
+
+        write_input("app/javascript/app.js", mtime: @base_time)
+        Time.stub(:now, @base_time + 20) { middleware.call({}) }
+        assert_equal 1, builds
+
+        FileUtils.rm_rf(@source_dir)
+        Time.stub(:now, @base_time + 30) { middleware.call({}) }
+        assert_equal 2, builds
+      end
+    end
+  end
+
   def test_default_paths_include_root_build_config
     assert built_after_changing("vite.config.ts")
     assert built_after_changing("pnpm-lock.yaml")
@@ -291,6 +314,27 @@ class AutoBuildTest < Minitest::Test
       end
 
       assert_equal 3, builds
+    end
+  end
+
+  def test_does_not_rebuild_failed_sources_when_the_source_dir_is_missing
+    # Before the first build there is no metadata, so the source dir falls
+    # back to app/javascript, which an app may not have.
+    FileUtils.rm_rf(@source_dir)
+
+    with_root do
+      builds = 0
+      stub_build(-> {
+        builds += 1
+        false
+      }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        2.times do
+          assert_raises(RailsVite::BuildError) { middleware.call({}) }
+        end
+      end
+
+      assert_equal 1, builds
     end
   end
 
