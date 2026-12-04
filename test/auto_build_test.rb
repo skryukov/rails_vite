@@ -338,6 +338,31 @@ class AutoBuildTest < Minitest::Test
     end
   end
 
+  def test_rebuilds_failed_sources_after_a_config_change_when_the_source_dir_is_missing
+    FileUtils.rm_rf(@source_dir)
+    write_input("package.json", mtime: @base_time)
+
+    with_root do
+      builds = 0
+      stub_build(-> {
+        builds += 1
+        false
+      }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        2.times do
+          assert_raises(RailsVite::BuildError) { middleware.call({}) }
+        end
+        assert_equal 1, builds
+
+        # Still older than the first check that found the source dir missing.
+        write_input("package.json", mtime: @base_time + 10)
+        assert_raises(RailsVite::BuildError) { middleware.call({}) }
+      end
+
+      assert_equal 2, builds
+    end
+  end
+
   def test_a_skipped_build_says_its_errors_are_not_in_the_output
     FileUtils.touch(File.join(@source_dir, "app.js"), mtime: @base_time)
 

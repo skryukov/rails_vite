@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning].
 
 ### Fixed
 
-- A failed auto build no longer runs again on every request when the source directory is missing. Before the first build there is no build metadata, so auto build looks for sources in `app/javascript`, which an app with sources elsewhere does not have. The build now fails once, and later requests raise `RailsVite::BuildError` without building until `rake vite:build` writes a fresh manifest or the app restarts ([@nerlichman])
+- A failed auto build no longer runs again on every request when the source directory is missing. Before the first build there is no build metadata, so auto build looks for sources in `app/javascript`, which an app with sources elsewhere does not have. The build now fails once, and later requests raise `RailsVite::BuildError` without building until a file in `auto_build_paths` changes, `rake vite:build` writes a fresh manifest, or the app restarts ([@nerlichman])
+- Changing a file in `auto_build_paths` (`package.json`, `vite.config.*`, a lockfile) now retries a failed auto build when the source directory is missing. Before, auto build stopped checking those files when the source directory was missing ([@nerlichman])
 
 ## rails_vite@0.4.0 / rails-vite-plugin@0.4.0 - 2026-11-12
 

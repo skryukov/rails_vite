@@ -46,7 +46,7 @@ module RailsVite
           # Another process may have finished a build while this one waited.
           return unless stale?
 
-          sources = compute_latest_source_mtime
+          sources = source_state
           raise BuildError.new(skipped: true) if @failed_sources == sources
 
           # Build quietly: vite's per-build summary is noise on every auto-build
@@ -96,25 +96,33 @@ module RailsVite
       end
 
       @source_mtime_checked_at = now
-      @cached_source_mtime = compute_latest_source_mtime
+      @cached_source_mtime = source_state.compact.max
     end
 
-    def compute_latest_source_mtime
-      latest = NEVER
-      source_path = Rails.root.join(@config.source_path).to_s
-
-      Find.find(source_path, *auto_build_path_matches) do |path|
-        next unless File.file?(path)
-        mtime = File.mtime(path)
-        latest = mtime if mtime > latest
-      end
-
-      @source_missing_at = nil
-      latest
-    rescue Errno::ENOENT
+    # The latest mtime of the build inputs, and the time the source dir was first
+    # found missing (nil while it exists). A failed build is remembered by both,
+    # so a config change still counts while the source dir is missing.
+    def source_state
+      source_mtime = latest_mtime_in(Rails.root.join(@config.source_path).to_s)
       # Source dir missing: trigger a build to surface the error. Keep the time
       # of the first check, so a failed build is not retried on every request.
-      @source_missing_at ||= Time.now
+      @source_missing_at = source_mtime ? nil : (@source_missing_at || Time.now)
+
+      inputs = [source_mtime, *auto_build_path_matches.map { |path| latest_mtime_in(path) }]
+      [inputs.compact.max || NEVER, @source_missing_at]
+    end
+
+    # The latest mtime of the files under path, or nil when path is missing.
+    def latest_mtime_in(path)
+      latest = NEVER
+      Find.find(path) do |file|
+        next unless File.file?(file)
+        mtime = File.mtime(file)
+        latest = mtime if mtime > latest
+      end
+      latest
+    rescue Errno::ENOENT
+      nil
     end
 
     def auto_build_path_matches
