@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning].
 ### Fixed
 
 - Auto build pauses when the Vite dev server starts and resumes when it stops, even if Rails started first (#64) ([@nerlichman])
+- When the source directory is missing, a failed auto build runs once and retries when the directory appears or a watched build input changes (#65) ([@nerlichman])
 
 ## rails_vite@0.4.0 / rails-vite-plugin@0.4.0 - 2026-11-12
 

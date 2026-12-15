@@ -48,7 +48,7 @@ module RailsVite
           # Another process may have finished a build while this one waited.
           return unless stale?
 
-          sources = compute_latest_source_mtime
+          sources = source_mtimes
           raise BuildError.new(skipped: true) if @failed_sources == sources
 
           # Build quietly: vite's per-build summary is noise on every auto-build
@@ -98,22 +98,38 @@ module RailsVite
       end
 
       @source_mtime_checked_at = now
-      @cached_source_mtime = compute_latest_source_mtime
+      @cached_source_mtime = source_mtimes.values.max
     end
 
-    def compute_latest_source_mtime
-      latest = NEVER
+    # Keep one timestamp per matched path. Removing a broken config should
+    # retry a failed build even when the lockfile is newer.
+    def source_mtimes
       source_path = Rails.root.join(@config.source_path).to_s
+      paths = [source_path, *auto_build_path_matches].uniq
+      mtimes = paths.to_h { |path| [path, latest_mtime_in(path)] }.compact
 
-      Find.find(source_path, *auto_build_path_matches) do |path|
-        next unless File.file?(path)
-        mtime = File.mtime(path)
+      if mtimes.key?(source_path)
+        @source_missing_at = nil
+      else
+        # Trigger one build when the source directory disappears. Reuse that
+        # timestamp so the same failure is skipped on subsequent requests.
+        @source_missing_at ||= Time.now
+        mtimes[source_path] = @source_missing_at
+      end
+      mtimes
+    end
+
+    # The latest mtime of the files under path, or nil when path is missing.
+    def latest_mtime_in(path)
+      latest = NEVER
+      Find.find(path) do |file|
+        next unless File.file?(file)
+        mtime = File.mtime(file)
         latest = mtime if mtime > latest
       end
-
       latest
     rescue Errno::ENOENT
-      Time.now # source dir missing — trigger build to surface the error
+      nil
     end
 
     def auto_build_path_matches
