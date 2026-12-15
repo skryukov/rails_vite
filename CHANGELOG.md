@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog],
 and this project adheres to [Semantic Versioning].
 
+## Unreleased
+
+### Fixed
+
+- Auto build pauses when the Vite dev server starts and resumes when it stops, even if Rails started first (#64) ([@nerlichman])
+
 ## rails_vite@0.4.0 / rails-vite-plugin@0.4.0 - 2026-11-12
 
 ### Added
@@ -139,6 +145,7 @@ and this project adheres to [Semantic Versioning].
 - Initial release ([@skryukov])
 
 [@skryukov]: https://github.com/skryukov
+[@nerlichman]: https://github.com/nerlichman
 [@brodienguyen]: https://github.com/brodienguyen
 [@olivier-thatch]: https://github.com/olivier-thatch
 [@beauraF]: https://github.com/beauraF

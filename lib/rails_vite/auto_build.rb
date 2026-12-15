@@ -25,8 +25,10 @@ module RailsVite
       @source_mtime_checked_at = nil
     end
 
+    # Checks the dev server on each request: it can start after Rails boots
+    # (bin/dev starts both at once) and stop while Rails keeps running.
     def call(env)
-      build_if_stale
+      build_if_stale if self.class.enabled?(@config)
       @app.call(env)
     end
 
