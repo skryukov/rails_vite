@@ -212,32 +212,32 @@ class AutoBuildTest < Minitest::Test
     end
   end
 
-  def test_skips_build_while_the_dev_server_runs
+  def test_auto_build_tracks_the_dev_server_starting_and_stopping
     with_root do
-      built = false
-      @config.stub(:dev_server_running?, true) do
-        stub_build(-> { built = true }) do
-          status, = RailsVite::AutoBuild.new(@app, @config).call({})
-          assert_equal 200, status
-        end
-      end
+      builds = 0
+      stub_build(-> { builds += 1 }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        middleware.call({})
+        assert_equal 1, builds
 
-      refute built
+        FileUtils.mkdir_p(@config.dev_meta_path.dirname)
+        File.write(@config.dev_meta_path, JSON.generate(url: "http://localhost:5173"))
+        status, = middleware.call({})
+        assert_equal 200, status
+        assert_equal 1, builds
+
+        File.delete(@config.dev_meta_path)
+        middleware.call({})
+        assert_equal 2, builds
+      end
     end
   end
 
-  def test_builds_once_the_dev_server_stops
-    with_root do
-      built = false
-      stub_build(-> { built = true }) do
-        middleware = RailsVite::AutoBuild.new(@app, @config)
-        @config.stub(:dev_server_running?, true) { middleware.call({}) }
-        refute built
-
-        @config.stub(:dev_server_running?, false) { middleware.call({}) }
-      end
-
-      assert built
+  def test_builds_in_test_even_with_a_dev_server
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("test")) do
+      @config.dev_meta_path = Pathname.new(@dir).join("rails-vite.json")
+      File.write(@config.dev_meta_path, JSON.generate(url: "http://localhost:5173"))
+      assert built?
     end
   end
 

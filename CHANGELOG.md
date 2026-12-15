@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning].
 
 ### Fixed
 
-- Auto build checks for the dev server on each request instead of once at boot. When Rails booted before Vite, as `bin/dev` often does, the first request after a source change ran a full `vite build` while the dev server was serving the assets. Auto build now also resumes if the dev server stops while Rails keeps running ([@nerlichman])
+- Auto build pauses when the Vite dev server starts and resumes when it stops, even if Rails started first (#64) ([@nerlichman])
 
 ## rails_vite@0.4.0 / rails-vite-plugin@0.4.0 - 2026-11-12
 
