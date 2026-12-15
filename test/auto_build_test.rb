@@ -363,6 +363,24 @@ class AutoBuildTest < Minitest::Test
     end
   end
 
+  def test_retries_after_removing_a_broken_config_older_than_the_lockfile
+    FileUtils.rm_rf(@source_dir)
+    write_input("postcss.config.js", mtime: @base_time)
+    write_input("package-lock.json", mtime: @base_time + 10)
+
+    with_root do
+      config = File.join(@dir, "postcss.config.js")
+      stub_build(-> { !File.exist?(config) }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        assert_raises(RailsVite::BuildError) { middleware.call({}) }
+
+        File.delete(config)
+        status, = middleware.call({})
+        assert_equal 200, status
+      end
+    end
+  end
+
   def test_a_skipped_build_says_its_errors_are_not_in_the_output
     FileUtils.touch(File.join(@source_dir, "app.js"), mtime: @base_time)
 
