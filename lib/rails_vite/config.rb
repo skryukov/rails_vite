@@ -80,7 +80,7 @@ module RailsVite
     private
 
     def plugin_meta
-      if Rails.env.local?
+      if Rails.env.local? || auto_build?
         load_plugin_meta
       else
         @plugin_meta ||= load_plugin_meta

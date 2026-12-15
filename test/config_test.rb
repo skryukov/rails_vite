@@ -103,6 +103,17 @@ class ConfigTest < Minitest::Test
     end
   end
 
+  def test_explicit_auto_build_refreshes_dev_metadata_in_a_custom_environment
+    with_env("preview") do
+      @config.auto_build = true
+      with_dev_meta do
+        assert @config.dev_server_running?
+        File.delete(@config.dev_meta_path)
+        refute @config.dev_server_running?
+      end
+    end
+  end
+
   def test_dev_server_running_with_live_pid
     with_dev_meta(pid: Process.pid) do
       assert @config.dev_server_running?

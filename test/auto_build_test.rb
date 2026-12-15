@@ -212,6 +212,35 @@ class AutoBuildTest < Minitest::Test
     end
   end
 
+  def test_auto_build_tracks_the_dev_server_starting_and_stopping
+    with_root do
+      builds = 0
+      stub_build(-> { builds += 1 }) do
+        middleware = RailsVite::AutoBuild.new(@app, @config)
+        middleware.call({})
+        assert_equal 1, builds
+
+        FileUtils.mkdir_p(@config.dev_meta_path.dirname)
+        File.write(@config.dev_meta_path, JSON.generate(url: "http://localhost:5173"))
+        status, = middleware.call({})
+        assert_equal 200, status
+        assert_equal 1, builds
+
+        File.delete(@config.dev_meta_path)
+        middleware.call({})
+        assert_equal 2, builds
+      end
+    end
+  end
+
+  def test_builds_in_test_even_with_a_dev_server
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("test")) do
+      @config.dev_meta_path = Pathname.new(@dir).join("rails-vite.json")
+      File.write(@config.dev_meta_path, JSON.generate(url: "http://localhost:5173"))
+      assert built?
+    end
+  end
+
   def test_waits_for_a_build_in_another_process_and_skips_when_it_left_the_build_fresh
     FileUtils.touch(File.join(@source_dir, "app.js"), mtime: Time.now - 10)
     lock_path = File.join(@dir, "tmp", "rails-vite-build-#{@config.build_dir}.lock")
