@@ -569,6 +569,33 @@ class TagHelperTest < Minitest::Test
       "integrity=sha384-css456; nonce=abc123", link_header
   end
 
+  def test_preload_links_header_defaults_to_anonymous_for_manual_integrity
+    capture_preload_links
+
+    html = vite_stylesheet_tag("admin", integrity: "sha384-css456", preload_links_header: true)
+
+    assert_includes html, 'crossorigin="anonymous"'
+    assert_includes html, 'integrity="sha384-css456"'
+    assert_includes link_header, "crossorigin=anonymous; integrity=sha384-css456"
+    assert_equal [link_header], @early_hints
+  end
+
+  def test_preload_links_header_respects_explicit_string_attributes
+    capture_preload_links
+
+    attrs = {"integrity" => "sha384-js123", "crossorigin" => "use-credentials", "nonce" => "abc123"}
+    html = vite_javascript_tag("admin", preload_links_header: true, **attrs)
+
+    assert_includes html, 'crossorigin="use-credentials"'
+    assert_includes link_header, "crossorigin=use-credentials; integrity=sha384-js123; nonce=abc123"
+  end
+
+  def test_manual_integrity_without_preload_headers
+    html = vite_stylesheet_tag("admin", integrity: "sha384-css456", preload_links_header: false)
+
+    assert_includes html, 'crossorigin="anonymous"'
+  end
+
   def test_preload_links_header_disabled_per_call
     ActionView::Helpers::AssetTagHelper.preload_links_header = true
     capture_preload_links
@@ -596,8 +623,10 @@ class TagHelperTest < Minitest::Test
     capture_preload_links
     File.write(File.join(@dir, "rails-vite.json"), '{"url":"http://localhost:5173","sourceDir":"app/javascript"}')
 
-    vite_tags("app/javascript/application.js")
+    html = vite_tags("app/javascript/application.js", integrity: "sha384-js123", preload_links_header: true)
 
+    assert_includes html, 'crossorigin="anonymous"'
+    refute_includes html, "preload_links_header"
     assert_nil link_header
     assert_empty @early_hints
   end

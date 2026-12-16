@@ -2,14 +2,18 @@ module RailsVite
   module TagHelper
     CSS_EXTENSIONS = /\.(?:css|scss|sass|less|styl|pcss)\z/
 
-    def vite_tags(*entries, nonce: nil, preload_links_header: nil, **options)
+    def vite_tags(*entries, **options)
       config = RailsVite.config
       resolved = entries.map { |e| resolve_vite_entry(e, config.source_dir, config.entrypoints_dir) }
 
+      options.symbolize_keys!
+      options[:crossorigin] = "anonymous" if options[:integrity] && !options.key?(:crossorigin)
+
       if config.dev_server_running?
-        vite_dev_tags(resolved, config.dev_server_url, nonce: nonce, **options)
+        options.delete(:preload_links_header)
+        vite_dev_tags(resolved, config.dev_server_url, **options)
       else
-        vite_prod_tags(resolved, nonce: nonce, preload_links_header: preload_links_header, **options)
+        vite_prod_tags(resolved, **options)
       end
     end
     alias_method :vite_tag, :vite_tags
