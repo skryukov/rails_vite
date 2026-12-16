@@ -548,12 +548,12 @@ class TagHelperTest < Minitest::Test
     vite_tags("app/javascript/application.js")
 
     expected = [
-      "</vite/assets/application-x9y8z7w6.css>; rel=preload; as=style; nopush",
-      "</vite/assets/application-a1b2c3d4.js>; rel=modulepreload; as=script; nopush",
-      "</vite/assets/vendor-b3c4d5e6.js>; rel=modulepreload; as=script; nopush"
+      "</vite/assets/application-x9y8z7w6.css>; rel=preload; as=style",
+      "</vite/assets/application-a1b2c3d4.js>; rel=modulepreload; as=script",
+      "</vite/assets/vendor-b3c4d5e6.js>; rel=modulepreload; as=script"
     ].join(",")
-    assert_equal expected, response.headers["link"]
-    assert_equal [{"link" => expected}], @early_hints
+    assert_equal expected, link_header
+    assert_equal [expected], @early_hints
   end
 
   def test_preload_links_header_matches_tag_crossorigin_integrity_and_nonce
@@ -566,7 +566,7 @@ class TagHelperTest < Minitest::Test
     vite_tags("app/javascript/admin.css", nonce: "abc123")
 
     assert_equal "</vite/assets/admin-aabb1122.css>; rel=preload; as=style; crossorigin=anonymous; " \
-      "integrity=sha384-css456; nonce=abc123; nopush", response.headers["link"]
+      "integrity=sha384-css456; nonce=abc123", link_header
   end
 
   def test_preload_links_header_disabled_per_call
@@ -575,7 +575,7 @@ class TagHelperTest < Minitest::Test
 
     html = vite_javascript_tag("app/javascript/application", preload_links_header: false)
 
-    assert_nil response.headers["link"]
+    assert_nil link_header
     assert_empty @early_hints
     refute_match(/preload_links_header/, html)
   end
@@ -585,10 +585,10 @@ class TagHelperTest < Minitest::Test
     capture_preload_links
 
     vite_tags("app/javascript/admin.js")
-    assert_nil response.headers["link"]
+    assert_nil link_header
 
     vite_tags("app/javascript/admin.js", preload_links_header: true)
-    assert_equal "</vite/assets/admin-deadbeef.js>; rel=modulepreload; as=script; nopush", response.headers["link"]
+    assert_equal "</vite/assets/admin-deadbeef.js>; rel=modulepreload; as=script", link_header
   end
 
   def test_preload_links_header_skipped_in_dev_mode
@@ -598,7 +598,7 @@ class TagHelperTest < Minitest::Test
 
     vite_tags("app/javascript/application.js")
 
-    assert_nil response.headers["link"]
+    assert_nil link_header
     assert_empty @early_hints
   end
 
@@ -620,9 +620,14 @@ class TagHelperTest < Minitest::Test
 
   private
 
+  # Rails 7.0 uses "Link" and separates Early Hints with newlines.
+  def link_header(headers = response.headers)
+    (headers["link"] || headers["Link"])&.tr("\n", ",")
+  end
+
   def capture_preload_links
     @early_hints = []
-    env = Rack::MockRequest.env_for("/", "rack.early_hints" => ->(links) { @early_hints << links })
+    env = Rack::MockRequest.env_for("/", "rack.early_hints" => ->(links) { @early_hints << link_header(links) })
     @request = ActionDispatch::Request.new(env)
     @response = ActionDispatch::Response.new
   end

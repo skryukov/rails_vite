@@ -82,8 +82,7 @@ module RailsVite
       tags = []
       preloaded = Set.new
       linked_css = Set.new
-      # Header order: stylesheets block rendering, then entry scripts, then the
-      # chunks they import. Rails stops adding links once the header reaches 1 KB.
+      # Put render-blocking CSS first in case Rails limits the final Link header.
       header = vite_preload_links_header?(preload_links_header)
       style_links, entry_links, import_links = [], [], [] if header
 
@@ -143,7 +142,7 @@ module RailsVite
       link << "; crossorigin=#{attrs[:crossorigin]}" if attrs[:crossorigin]
       link << "; integrity=#{attrs[:integrity]}" if attrs[:integrity]
       link << "; nonce=#{attrs[:nonce]}" if attrs[:nonce]
-      link << "; nopush"
+      link
     end
 
     def sri_attrs(integrity)
