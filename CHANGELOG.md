@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning].
 
 ### Added
 
-- `vite_tags` adds the stylesheets, entry scripts, and imported chunks it emits to the response's `Link` header and sends them as 103 Early Hints, like Rails' `javascript_include_tag`. It follows `config.action_view.preload_links_header` (on with `load_defaults` 6.1+); pass `preload_links_header:` to override it per call. Nothing is sent in dev (#63) ([@olivier-thatch])
+- `vite_tags` adds the stylesheets, entry scripts, and imported chunks it emits to the response's `Link` header and sends them as 103 Early Hints, like Rails' `javascript_include_tag`. It follows `config.action_view.preload_links_header` (on with `load_defaults` 6.1+). Pass `preload_links_header:` to override it per call. The helper skips headers while the Vite dev server is running (#63) ([@olivier-thatch])
+
+### Fixed
+
+- Auto build pauses when the Vite dev server starts and resumes when it stops, even if Rails started first (#64) ([@nerlichman])
+- When the source directory is missing, a failed auto build runs once and retries when the directory appears or a watched build input changes (#65) ([@nerlichman])
 
 ## rails_vite@0.4.0 / rails-vite-plugin@0.4.0 - 2026-11-12
 
@@ -145,6 +150,7 @@ and this project adheres to [Semantic Versioning].
 - Initial release ([@skryukov])
 
 [@skryukov]: https://github.com/skryukov
+[@nerlichman]: https://github.com/nerlichman
 [@brodienguyen]: https://github.com/brodienguyen
 [@olivier-thatch]: https://github.com/olivier-thatch
 [@beauraF]: https://github.com/beauraF
