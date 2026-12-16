@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning].
 
 ## Unreleased
 
+### Added
+
+- `vite_tags` adds the stylesheets, entry scripts, and imported chunks it emits to the response's `Link` header and sends them as 103 Early Hints, like Rails' `javascript_include_tag`. It follows `config.action_view.preload_links_header` (on with `load_defaults` 6.1+). Pass `preload_links_header:` to override it per call. The helper skips headers while the Vite dev server is running (#63) ([@olivier-thatch])
+
 ### Fixed
 
 - Auto build pauses when the Vite dev server starts and resumes when it stops, even if Rails started first (#64) ([@nerlichman])

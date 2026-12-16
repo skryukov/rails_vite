@@ -5,7 +5,7 @@ class TagHelperTest < Minitest::Test
   include ActionView::Helpers::AssetTagHelper
   include RailsVite::TagHelper
 
-  attr_reader :config, :request
+  attr_reader :config, :request, :response
 
   SAMPLE_MANIFEST = {
     "app/javascript/application.js" => {
@@ -47,11 +47,14 @@ class TagHelperTest < Minitest::Test
     @_vite_client_emitted = nil
     @config = ActiveSupport::InheritableOptions.new
     @request = nil
+    @response = nil
+    @preload_links_header = ActionView::Helpers::AssetTagHelper.preload_links_header
   end
 
   def teardown
     FileUtils.rm_rf(@dir)
     RailsVite.reset!
+    ActionView::Helpers::AssetTagHelper.preload_links_header = @preload_links_header
   end
 
   # Production mode tests
@@ -536,6 +539,98 @@ class TagHelperTest < Minitest::Test
     refute_match %r{crossorigin=}, html
   end
 
+  # Preload Link header tests
+
+  def test_preload_links_header_lists_styles_then_entries_then_imports
+    ActionView::Helpers::AssetTagHelper.preload_links_header = true
+    capture_preload_links
+
+    vite_tags("app/javascript/application.js")
+
+    expected = [
+      "</vite/assets/application-x9y8z7w6.css>; rel=preload; as=style",
+      "</vite/assets/application-a1b2c3d4.js>; rel=modulepreload; as=script",
+      "</vite/assets/vendor-b3c4d5e6.js>; rel=modulepreload; as=script"
+    ].join(",")
+    assert_equal expected, link_header
+    assert_equal [expected], @early_hints
+  end
+
+  def test_preload_links_header_matches_tag_crossorigin_integrity_and_nonce
+    ActionView::Helpers::AssetTagHelper.preload_links_header = true
+    capture_preload_links
+    File.write(@manifest_path, JSON.generate(
+      "app/javascript/admin.css" => {"file" => "assets/admin-aabb1122.css", "isEntry" => true, "integrity" => "sha384-css456"}
+    ))
+
+    vite_tags("app/javascript/admin.css", nonce: "abc123")
+
+    assert_equal "</vite/assets/admin-aabb1122.css>; rel=preload; as=style; crossorigin=anonymous; " \
+      "integrity=sha384-css456; nonce=abc123", link_header
+  end
+
+  def test_preload_links_header_defaults_to_anonymous_for_manual_integrity
+    capture_preload_links
+
+    html = vite_stylesheet_tag("admin", integrity: "sha384-css456", preload_links_header: true)
+
+    assert_includes html, 'crossorigin="anonymous"'
+    assert_includes html, 'integrity="sha384-css456"'
+    assert_includes link_header, "crossorigin=anonymous; integrity=sha384-css456"
+    assert_equal [link_header], @early_hints
+  end
+
+  def test_preload_links_header_respects_explicit_string_attributes
+    capture_preload_links
+
+    attrs = {"integrity" => "sha384-js123", "crossorigin" => "use-credentials", "nonce" => "abc123"}
+    html = vite_javascript_tag("admin", preload_links_header: true, **attrs)
+
+    assert_includes html, 'crossorigin="use-credentials"'
+    assert_includes link_header, "crossorigin=use-credentials; integrity=sha384-js123; nonce=abc123"
+  end
+
+  def test_manual_integrity_without_preload_headers
+    html = vite_stylesheet_tag("admin", integrity: "sha384-css456", preload_links_header: false)
+
+    assert_includes html, 'crossorigin="anonymous"'
+  end
+
+  def test_preload_links_header_disabled_per_call
+    ActionView::Helpers::AssetTagHelper.preload_links_header = true
+    capture_preload_links
+
+    html = vite_javascript_tag("app/javascript/application", preload_links_header: false)
+
+    assert_nil link_header
+    assert_empty @early_hints
+    refute_match(/preload_links_header/, html)
+  end
+
+  def test_preload_links_header_follows_rails_setting_unless_enabled_per_call
+    ActionView::Helpers::AssetTagHelper.preload_links_header = false
+    capture_preload_links
+
+    vite_tags("app/javascript/admin.js")
+    assert_nil link_header
+
+    vite_tags("app/javascript/admin.js", preload_links_header: true)
+    assert_equal "</vite/assets/admin-deadbeef.js>; rel=modulepreload; as=script", link_header
+  end
+
+  def test_preload_links_header_skipped_in_dev_mode
+    ActionView::Helpers::AssetTagHelper.preload_links_header = true
+    capture_preload_links
+    File.write(File.join(@dir, "rails-vite.json"), '{"url":"http://localhost:5173","sourceDir":"app/javascript"}')
+
+    html = vite_tags("app/javascript/application.js", integrity: "sha384-js123", preload_links_header: true)
+
+    assert_includes html, 'crossorigin="anonymous"'
+    refute_includes html, "preload_links_header"
+    assert_nil link_header
+    assert_empty @early_hints
+  end
+
   # Error tests
 
   def test_missing_entry_raises
@@ -553,6 +648,18 @@ class TagHelperTest < Minitest::Test
   end
 
   private
+
+  # Rails 7.0 uses "Link" and separates Early Hints with newlines.
+  def link_header(headers = response.headers)
+    (headers["link"] || headers["Link"])&.tr("\n", ",")
+  end
+
+  def capture_preload_links
+    @early_hints = []
+    env = Rack::MockRequest.env_for("/", "rack.early_hints" => ->(links) { @early_hints << link_header(links) })
+    @request = ActionDispatch::Request.new(env)
+    @response = ActionDispatch::Response.new
+  end
 
   def shared_css_manifest
     SAMPLE_MANIFEST.merge(
